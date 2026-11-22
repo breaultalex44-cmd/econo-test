@@ -2334,22 +2334,28 @@
                 }
             }
 
+            // If running an operating surplus, pay down existing structural deficit gradually
+            const operatingDelta = totalEarnings - totalSpending;
+            if (operatingDelta > 0 && se.structuralDeficit > 0) {
+                se.structuralDeficit = Math.max(0, se.structuralDeficit - operatingDelta);
+            }
+
             // 3. Structural Deficit Interest Calculation:
             // 15% base interest each quarter + 7% added every 2 years (8 quarters elapsed total / 8 = year pairs)
             const yearPairsElapsed = Math.floor((((gameState.year - 1) * 4) + gameState.quarter - 1) / 8);
-            const currentInterestRate = se.baseInterestRate + (yearPairsElapsed * 0.07);
+            const currentInterestRate = Math.min(0.60, se.baseInterestRate + (yearPairsElapsed * 0.07));
             
             let structuralInterestAccrued = 0;
             if (se.structuralDeficit > 0) {
                 structuralInterestAccrued = se.structuralDeficit * currentInterestRate;
-                se.structuralDeficit += structuralInterestAccrued;
+                se.structuralDeficit = Math.min(2500.0, se.structuralDeficit + (structuralInterestAccrued * 0.25));
             }
 
             // 4. Account balance mimics earnings & spending
-            se.accountBalance += (totalEarnings - totalSpending - structuralInterestAccrued);
+            se.accountBalance = Math.max(-5000.0, se.accountBalance + (totalEarnings - totalSpending - structuralInterestAccrued));
 
             // Check Bankruptcy Condition
-            if (se.accountBalance <= -2000.0 || se.structuralDeficit >= 5000.0) {
+            if (se.accountBalance <= -5000.0 || se.structuralDeficit >= 2500.0) {
                 triggerGameOver("BANKRUPTCY FORCED RESTART: Sovereign account balance plummeted and unchecked structural deficits accrued compounding interest beyond national solvency. Parliament dissolved.");
                 return;
             }
@@ -2380,7 +2386,7 @@
             }
 
             const yearPairsElapsed = Math.floor((((gameState.year - 1) * 4) + gameState.quarter - 1) / 8);
-            const currentInterestRate = se.baseInterestRate + (yearPairsElapsed * 0.07);
+            const currentInterestRate = Math.min(0.60, se.baseInterestRate + (yearPairsElapsed * 0.07));
 
             document.getElementById('sheet-structural-deficit').innerText = '$' + se.structuralDeficit.toFixed(1) + 'B';
             document.getElementById('sheet-interest-rate').innerText = (currentInterestRate * 100).toFixed(1) + '% / qtr';
@@ -2464,14 +2470,14 @@
                 }
 
                 if (gameState.debtToGdp > 80.0) {
-                    const excess = gameState.debtToGdp - 80.0;
-                    gameState.bondRiskSpread = parseFloat((excess * 0.07 + unfundedAssociationPenalties).toFixed(2));
+                    const excess = Math.min(100.0, gameState.debtToGdp - 80.0);
+                    gameState.bondRiskSpread = parseFloat((excess * 0.04 + unfundedAssociationPenalties).toFixed(2));
                 } else if (gameState.debtToGdp < 35.0) {
                     gameState.bondRiskSpread = parseFloat((-0.20 + unfundedAssociationPenalties).toFixed(2)); 
                 } else {
                     gameState.bondRiskSpread = parseFloat(unfundedAssociationPenalties.toFixed(2));
                 }
-                const effectiveBorrowingRate = Math.max(0.1, gameState.bocRate + gameState.bondRiskSpread);
+                const effectiveBorrowingRate = Math.max(0.1, Math.min(25.0, gameState.bocRate + gameState.bondRiskSpread));
 
                 const pitRev = (gameState.gdp * 0.38) * (gameState.pit / 100);
                 const citRev = (gameState.gdp * 0.22) * (gameState.cit / 100);
@@ -2508,11 +2514,11 @@
                 }
                 totalSocialFunding += getTotalDefenseCost();
 
-                let debtServiceCost = gameState.nationalDebt * (effectiveBorrowingRate / 100) * 0.25;
+                let debtServiceCost = Math.min(250.0, gameState.nationalDebt * (effectiveBorrowingRate / 100) * 0.05);
                 const totalGovOutlays = totalSocialFunding + totalSubsidyOutlays + Math.max(0, debtServiceCost);
                 
                 gameState.budgetDeficit = totalGovOutlays - totalTaxRev;
-                gameState.nationalDebt += (gameState.budgetDeficit / 4);
+                gameState.nationalDebt = Math.max(0, gameState.nationalDebt + (gameState.budgetDeficit / 8));
                 gameState.debtToGdp = (gameState.nationalDebt / gameState.gdp) * 100;
 
                 // Process Spreadsheet Quarter Calculations (Earnings, Spending, Deficit, Structural Deficit & Interest)
